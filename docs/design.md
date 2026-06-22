@@ -8,10 +8,14 @@
 
 ## Roadmap (Phases)
 
-- Phase 0: Bulk upload backend + frontend. Files land in object storage (MinIO locally, S3 later)
-- Phase 1: Queue + workers to process each uploaded video (extract audio, frames, metadata)
-- Phase 2: Clustering pipeline over extracted features
-- Phase 3: Query API + UX (search clips, browse clusters)
+Build it in phases. Phase 0 ships no matter what. Each phase stands on its own and makes the next chunk concrete. Resist building anything fancy in a given phase until the previous one actually round-trips.
+
+- Phase 0 - Walking skeleton. Record on phone -> presigned upload to MinIO -> metadata row in Postgres -> list it back through an API. The "it actually works from my phone" moment. Built dumb and end-to-end. Backend covers the bulk-upload mechanics described below; frontend is a single upload page (separate prompt doc).
+- Phase 1 - Real ingest. Chunked / resumable uploads (multipart), idempotency keys that survive a mid-upload client death, checksum verification for integrity. Capture rich metadata at ingest: timestamp, GPS, device, duration, resolution. This is where the "data movement reliable and fast" senior signal lives.
+- Phase 2 - Embeddings. On upload completion, enqueue a job. Worker pool picks it up, ffmpeg extracts frames, frames go through CLIP, mean-pooled to one vector per video, stored in pgvector. Jobs are idempotent and retryable. Kill a worker mid-embed and prove the system recovers without dropping or double-processing. Add backpressure so a flood of uploads does not melt the workers.
+- Phase 3 - Clustering. k-means first, HDBSCAN later, over the vectors. Store cluster labels. Endpoint to recompute and to browse clusters. The "model clusters the videos" payoff.
+- Phase 4 - Query layer. Three modes: structured (SQL over metadata), semantic (text or sample video -> nearest vectors), cluster (browse a group). The senior design point is the hybrid: filter on metadata and rank by similarity in one query. That is the "usable dataset" primitive.
+- Phase 5 - Observability + chaos. Prometheus metrics, structured logs, OpenTelemetry traces, one or two SLOs, a dashboard. Then deliberately break things: drop a chunk, slow storage to a crawl, kill a worker mid-embed. Show graceful degradation and recovery. This is the difference between "can build it" and "operates it in production."
 
 ## Phase 0 Scope: Bulk Upload
 
@@ -68,7 +72,13 @@
 
 - After a successful PUT to object storage, frontend calls backend to mark the file uploaded
 - Backend may verify via HEAD on the object (size match) before flipping to uploaded
-- This sets up Phase 1: completion is the trigger for enqueuing processing work
+- This sets up Phase 2: completion is the trigger for enqueuing processing work
+
+### List-back Endpoint (closes the walking skeleton)
+
+- `GET /api/v1/videos` returns the user's uploaded videos with state and basic metadata
+- This is what proves end-to-end round-trip: upload from phone -> visible in the list view
+- Pagination is fine to stub for v0 (limit/offset, fixed page size)
 
 ### Storage
 
@@ -79,10 +89,15 @@
 ## Out of Scope for Phase 0
 
 - Auth (stub a single workspace/user for now)
-- Multipart/chunked uploads (single PUT only; revisit when we hit MinIO/S3 single-PUT size limits)
-- Resumable uploads
+- Multipart/chunked uploads (Phase 1)
+- Resumable uploads (Phase 1)
+- Checksum-based integrity verification beyond size match (Phase 1)
+- Rich metadata capture: GPS, device, duration, resolution (Phase 1, at ingest)
 - Virus scanning
-- Any processing of the video bytes (that is Phase 1)
+- Any processing of the video bytes: ffmpeg, frames, CLIP embeddings (Phase 2)
+- Clustering (Phase 3)
+- Query layer (Phase 4)
+- Metrics, traces, SLOs, chaos (Phase 5)
 
 ## Open Questions to Revisit
 
