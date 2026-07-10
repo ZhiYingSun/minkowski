@@ -29,18 +29,31 @@ class UploadService:
     def __init__(self, storage: StorageClient) -> None:
         self._storage = storage
 
-    async def _get_with_batch(self, session: AsyncSession, file_upload_id: UUID) -> FileUpload:
+    async def _get_with_batch(
+        self,
+        session: AsyncSession,
+        file_upload_id: UUID,
+        workspace_id: UUID | None = None,
+    ) -> FileUpload:
         stmt = (
             select(FileUpload)
             .where(FileUpload.id == file_upload_id)
             .options(selectinload(FileUpload.batch).selectinload(Batch.files))
         )
+        if workspace_id is not None:
+            stmt = stmt.where(FileUpload.workspace_id == workspace_id)
         file_upload = (await session.execute(stmt)).scalar_one_or_none()
         if file_upload is None:
             raise UploadNotFoundError(str(file_upload_id))
         return file_upload
 
-    async def mark_uploaded(self, session: AsyncSession, file_upload_id: UUID) -> FileUpload:
+    async def mark_uploaded(
+        self,
+        session: AsyncSession,
+        file_upload_id: UUID,
+        *,
+        workspace_id: UUID | None = None,
+    ) -> FileUpload:
         """Verify the object exists in storage and flip file state to UPLOADED.
 
         The HEAD check catches two failure modes: (a) the client thinks
@@ -51,7 +64,7 @@ class UploadService:
         Idempotent: if the file is already UPLOADED, this is a no-op
         that returns the current record.
         """
-        file_upload = await self._get_with_batch(session, file_upload_id)
+        file_upload = await self._get_with_batch(session, file_upload_id, workspace_id)
         if file_upload.state == FileUploadState.UPLOADED:
             return file_upload
 
@@ -77,13 +90,15 @@ class UploadService:
         session: AsyncSession,
         file_upload_id: UUID,
         error_message: str,
+        *,
+        workspace_id: UUID | None = None,
     ) -> FileUpload:
         """Flip a file to FAILED with the client-reported reason.
 
         Idempotent for already-FAILED files (updates the error message
         but does not change state).
         """
-        file_upload = await self._get_with_batch(session, file_upload_id)
+        file_upload = await self._get_with_batch(session, file_upload_id, workspace_id)
         file_upload.state = FileUploadState.FAILED
         file_upload.error_message = error_message
         self._recompute_batch_state(file_upload)

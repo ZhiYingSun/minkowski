@@ -8,13 +8,16 @@ from minkowski.schemas.batch import (
     RejectedReason,
 )
 from minkowski.schemas.upload import FileUploadRead, UploadFailedPayload
+from minkowski.schemas.video import BatchRead, VideoListResponse
 
 __all__ = [
     "BatchCreate",
+    "BatchRead",
     "BatchRegisterResult",
     "FileRegisterResult",
     "FileSpec",
     "FileUploadRead",
     "RejectedReason",
     "UploadFailedPayload",
+    "VideoListResponse",
 ]

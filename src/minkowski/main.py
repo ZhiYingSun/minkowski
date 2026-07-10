@@ -60,11 +60,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def healthz() -> dict[str, Any]:
         return {"status": "ok"}
 
-    # Routers (Phase 0 wiring will mount these in Step 7).
-    # from minkowski.api import batches, uploads, videos
-    # app.include_router(batches.router, prefix=settings.api_v1_prefix)
-    # app.include_router(uploads.router, prefix=settings.api_v1_prefix)
-    # app.include_router(videos.router, prefix=settings.api_v1_prefix)
+    from minkowski.api import batches, uploads, videos
+
+    app.include_router(batches.router, prefix=settings.api_v1_prefix)
+    app.include_router(uploads.router, prefix=settings.api_v1_prefix)
+    app.include_router(videos.router, prefix=settings.api_v1_prefix)
 
     return app
 
