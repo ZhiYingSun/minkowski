@@ -63,6 +63,11 @@ ignore = [
 # SQLAlchemy needs Mapped[X] types resolvable at class-creation time,
 # so we cannot move datetime/UUID into TYPE_CHECKING blocks.
 "src/minkowski/models/**" = ["TC003"]
+# Pydantic v2 resolves annotations at model-creation time; TC-ing the
+# imports out breaks validation. Services keep imports runtime for
+# readability.
+"src/minkowski/schemas/**" = ["TC001", "TC002", "TC003"]
+"src/minkowski/services/**" = ["TC001", "TC002", "TC003"]
 
 [tool.mypy]
 python_version = "3.13"
