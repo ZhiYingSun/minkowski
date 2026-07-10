@@ -6,12 +6,10 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+# Import models so they register on Base.metadata for autogenerate.
+import minkowski.models  # noqa: F401
 from minkowski.core.config import get_settings
 from minkowski.db.base import Base
-
-# Import models so they register on Base.metadata for autogenerate.
-# (Models will be added here as we create them in Step 4.)
-# from minkowski.models import batch, file_upload
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
